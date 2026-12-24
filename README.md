@@ -10,30 +10,7 @@ REVA is a digital post-discharge recovery companion designed to help patients st
 
 ---
 
-## Table of Contents
-
-1. [Project Introduction](#1-project-introduction)
-2. [The Problem](#2-the-problem)
-3. [Our Solution](#3-our-solution)
-4. [Key Features](#4-key-features)
-5. [How REVA Works](#5-how-reva-works)
-6. [System Architecture](#6-system-architecture)
-7. [Technical Implementation](#7-technical-implementation)
-8. [API Documentation](#8-api-documentation)
-9. [Database Design](#9-database-design)
-10. [Security and Privacy](#10-security-and-privacy)
-11. [Project Structure](#11-project-structure)
-12. [Installation and Local Development](#12-installation-and-local-development)
-13. [Testing](#13-testing)
-14. [Current Development Status](#14-current-development-status)
-15. [Roadmap](#15-roadmap)
-16. [Medical Safety Disclaimer](#16-medical-safety-disclaimer)
-17. [Contributing](#17-contributing)
-18. [Vision](#18-vision)
-
----
-
-## 1. Project Introduction
+## Project Introduction
 
 Hospital discharge does not mean recovery is complete. After returning home, patients must follow recovery instructions, monitor their symptoms and comfort, keep track of prescribed medications, attend follow-up appointments, and know when and how to seek appropriate clinical attention.
 
@@ -54,7 +31,7 @@ Transitions from hospital to home introduce practical coordination gaps for both
 
 ---
 
-## 3. Our Solution
+## Our Solution
 
 REVA connects patients, clinicians, and caregivers through role-separated workspaces backed by a structured REST API and relational data model designed for row-level authorization.
 
@@ -92,7 +69,7 @@ REVA connects patients, clinicians, and caregivers through role-separated worksp
 
 ---
 
-## 4. Key Features
+## Key Features
 
 - **Structured Recovery Plans:** Organizes clinician-assigned instructions into categorized items (`mobility`, `wound_care`, `medication`, `follow_up`, `nutrition`, `monitoring`, `general`). Patients can mark items complete, while clinical instruction fields remain immutable to patients at both the API and database trigger layers.
 - **Guided Daily Check-Ins:** Standardizes daily self-reporting across a `0–10` integer pain scale, mobility status, wound observations, overall feeling, and optional notes. Check-ins can be linked to an owned recovery plan and are sorted newest-first with pagination.
@@ -105,7 +82,7 @@ REVA does **not** diagnose diseases, prescribe medications, or generate automate
 
 ---
 
-## 5. How REVA Works
+## How REVA Works
 
 1. A patient is onboarded to REVA following hospital discharge (public self-registration supports patients only; clinician and caregiver onboarding requires authorized workflows).
 2. The patient views their clinician-assigned recovery plan, milestones, medications, and scheduled follow-ups.
@@ -114,22 +91,7 @@ REVA does **not** diagnose diseases, prescribe medications, or generate automate
 5. Clinicians review reports, update recovery plans, and manage appointments for assigned patients.
 6. Authorized caregivers stay informed through read-only, consent-scoped access granted by the patient.
 
-```mermaid
-flowchart LR
-  A[Patient Discharged<br/>from Hospital] --> B[Accesses Assigned<br/>Recovery Plan]
-  B --> C[Submits Daily Check-In<br/>& Adherence Logs]
-  C --> D{Deterministic<br/>Triage Flag Check}
-  D -->|Standard| E[Available to<br/>Assigned Clinician]
-  D -->|Flagged for Review| F[Highlighted in<br/>Clinician Review Queue]
-  F --> E
-  E --> G[Clinician Reviews &<br/>Manages Plan / Appointments]
-  B --> H[Caregiver Views Permitted<br/>Info via Active Consent]
-  C --> H
-```
-
----
-
-## 6. System Architecture
+## System Architecture
 
 REVA uses a decoupled frontend and backend architecture within a single repository:
 
@@ -159,7 +121,7 @@ flowchart TD
 
 ---
 
-## 7. Technical Implementation
+## Technical Implementation
 
 ### Backend Application Structure
 - `server/src/app.ts` builds the Express application with `createApp(options?)`, disabling `x-powered-by`, enabling Helmet and explicit CORS allowlisting (wildcards rejected), attaching safe `X-Request-Id` headers, parsing JSON/URL-encoded bodies up to `100kb`, mounting `/api/v1` routes, and wiring `notFoundMiddleware` and `errorMiddleware`.
@@ -188,7 +150,7 @@ Three stateless client factories disable browser-style session persistence (`aut
 
 ---
 
-## 8. API Documentation
+## API Documentation
 
 Base prefix (default): `/api/v1`
 
@@ -314,280 +276,7 @@ Additional endpoint notes live in `server/supabase/AUTH.md`, `server/supabase/CL
 
 ---
 
-## 9. Database Design
-
-Two ordered SQL migrations live under `server/supabase/migrations/`:
-
-1. `20261224000100_init_reva_schema.sql` — `pgcrypto` extension, 13 PostgreSQL enums, 15 tables, check constraints, partial unique indexes, query indexes, `updated_at` triggers, and 5 cross-table ownership triggers.
-2. `20261224000200_enable_rls_and_policies.sql` — 10 authorization helper functions (including 8 `SECURITY DEFINER` helpers with locked `search_path`), privilege revocations from `anon` and `authenticated`, column-level immutability triggers, `ENABLE ROW LEVEL SECURITY` on all 15 tables, and role-scoped policies.
-
-> **Database Status:** These migrations are prepared for Supabase PostgreSQL and have **not yet been executed against a live Supabase project**.
-
-### Entity Relationship Diagram
-
-```mermaid
-erDiagram
-  "auth.users" ||--|| profiles : "id"
-  profiles ||--o| patients : "profile_id"
-  profiles ||--o| clinicians : "profile_id"
-  profiles ||--o| caregivers : "profile_id"
-  profiles ||--o{ audit_logs : "actor_profile_id"
-
-  patients ||--o{ care_team_assignments : "patient_id"
-  clinicians ||--o{ care_team_assignments : "clinician_id"
-
-  patients ||--o{ caregiver_consents : "patient_id"
-  caregivers ||--o{ caregiver_consents : "caregiver_id"
-
-  patients ||--o{ recovery_plans : "patient_id"
-  clinicians ||--o{ recovery_plans : "assigned_clinician_id"
-  recovery_plans ||--o{ recovery_plan_items : "recovery_plan_id"
-
-  patients ||--o{ daily_checkins : "patient_id"
-  recovery_plans ||--o{ daily_checkins : "recovery_plan_id"
-
-  patients ||--o{ medication_plans : "patient_id"
-  recovery_plans ||--o{ medication_plans : "recovery_plan_id"
-  clinicians ||--o{ medication_plans : "prescribing_clinician_id"
-  medication_plans ||--o{ medication_logs : "medication_plan_id"
-  patients ||--o{ medication_logs : "patient_id"
-
-  patients ||--o{ appointments : "patient_id"
-  clinicians ||--o{ appointments : "clinician_id"
-
-  patients ||--o{ clinical_reviews : "patient_id"
-  clinicians ||--o{ clinical_reviews : "clinician_id"
-  daily_checkins ||--o{ clinical_reviews : "daily_checkin_id"
-
-  patients ||--o{ patient_clinician_messages : "patient_id"
-  clinicians ||--o{ patient_clinician_messages : "clinician_id"
-  profiles ||--o{ patient_clinician_messages : "sender_profile_id"
-```
-
-### Prepared Tables (15)
-
-| Table | Role in REVA |
-| --- | --- |
-| `profiles` | Identity record linked 1:1 to `auth.users` (`full_name`, `role`, safe `http(s)` `avatar_url`). No passwords stored. |
-| `patients` | Minimal patient record (`date_of_birth`, `preferred_language`, optional unique `mrn_code`). |
-| `clinicians` | Clinician profile and `designation`. Provisioning restricted to privileged server role. |
-| `caregivers` | Caregiver profile record. Provisioning restricted to privileged server role. |
-| `care_team_assignments` | Active/paused/ended patient–clinician link with partial unique index preventing duplicate active pairs. |
-| `caregiver_consents` | Patient-granted, revocable caregiver access with `jsonb` `permissions` object and partial unique active/pending pair index. |
-| `recovery_plans` | Clinician-authored recovery plan linked to patient and assigned clinician. |
-| `recovery_plan_items` | Categorized instructions and milestones with `(is_completed, completed_at)` consistency check. |
-| `daily_checkins` | Patient check-in (`pain_score` `0–10`, `mobility_status`, `wound_observations` array up to 10 items, `overall_feeling`, `patient_note`, `review_status`). |
-| `medication_plans` | Clinician-authored medication schedule linked to a patient's recovery plan. |
-| `medication_logs` | Patient-reported adherence logs (`taken`, `skipped`, `delayed`, `not_recorded`). |
-| `appointments` | Scheduled follow-ups (`in_person`, `video`, `phone`) and lifecycle status. |
-| `clinical_reviews` | Clinician review notes and status (withheld from caregivers). |
-| `patient_clinician_messages` | Direct thread records between actively assigned patients and clinicians (withheld from caregivers). |
-| `audit_logs` | Append-only audit table with minimal metadata (`anon` and `authenticated` denied access). |
-
-Key integrity safeguards include UUID primary keys across all tables, foreign keys with deliberate `RESTRICT`/`CASCADE`/`SET NULL` semantics, cross-table ownership triggers (e.g., ensuring a check-in's `recovery_plan_id` and a medication log's `medication_plan_id` belong to the same `patient_id`), and indexes aligned to patient/clinician lookup and review-queue queries. TypeScript definitions generated manually from the migrations live in `server/src/types/database.types.ts` and should be regenerated with the Supabase CLI once connected.
-
----
-
-## 10. Security and Privacy
-
-REVA applies defense-in-depth across the API and prepared PostgreSQL schema:
-
-- **Verified Bearer token authentication:** Every protected route validates the JWT through Supabase Auth (`auth.getUser`) and rejects missing, malformed, invalid, or expired tokens. Locally decoded tokens and client-supplied user IDs or roles are never trusted.
-- **Role-based authorization & privilege separation:** Self-registration strictly creates `patient` accounts; non-patient role claims fail with `403`. Clinician and caregiver accounts are reserved for privileged workflows.
-- **Relationship-backed access checks:** Routine queries verify patient ownership, active non-ended `care_team_assignments`, or active non-revoked `caregiver_consents` with matching permission flags before returning records.
-- **Non-disclosure of unauthorized records:** Single-resource lookups (`GET /recovery-plans/:planId`, `GET /check-ins/:checkInId`, `GET /medication-plans/:medicationPlanId`, `GET /appointments/:appointmentId`) and unauthorized item/appointment updates return uniform `404` responses to avoid leaking record existence.
-- **Data minimization:** Caregiver responses omit free-text `patient_note` (check-ins), `note` (medication logs), and clinician `notes` (appointments).
-- **Protection of clinician-authored instructions & prescriptions:** Strict Zod schemas reject client attempts to modify recovery instructions during completion updates (`403 CLINICAL_INSTRUCTIONS_IMMUTABLE`), alter prescriptions during adherence logging (`403 PRESCRIPTION_IMMUTABLE`), set `review_status` (`403 REVIEW_STATUS_FORBIDDEN`), or spoof IDs. Database triggers mirror these constraints.
-- **Server-side secret isolation:** `SUPABASE_SERVICE_ROLE_KEY` and `DATABASE_URL` exist strictly in server-side environment variables and are never referenced in frontend `src/` code or `VITE_*` variables.
-- **Append-only audit logs:** `audit_logs` has an append-only mutation-blocking trigger and revokes direct access from `anon` and `authenticated` roles.
-- **Security headers & request hardening:** Helmet headers, explicit CORS origin allowlists (no wildcards), `100kb` body limits, safe `X-Request-Id` propagation, and non-logging of credentials/tokens.
-
-> **Pending validation:** Live PostgreSQL RLS enforcement, live Supabase Auth JWT verification, rate limiting, and formal healthcare privacy/compliance reviews (such as applicable data-protection laws including the Nigeria Data Protection Act where deployed) have **not** been completed yet.
-
----
-
-## 11. Project Structure
-
-```text
-.
-├── .env.example                          # Host environment template
-├── index.html                            # Vite HTML entry point
-├── metadata.json                         # App metadata
-├── package.json                          # Frontend scripts & dependencies
-├── tsconfig.json                         # Frontend TypeScript configuration
-├── vite.config.ts                        # Vite configuration
-├── public/
-│   └── favicon.ico
-├── src/                                  # React frontend (demo mode, standalone)
-│   ├── App.tsx                           # Role & screen state orchestration
-│   ├── index.css                         # Tailwind CSS entry & theme tokens
-│   ├── main.tsx                          # React root mount
-│   ├── assets/images/                    # Local demo imagery
-│   ├── components/
-│   │   ├── common/                       # Avatar, BrandLogo, CareTeamModal,
-│   │   │                                 # DemoNotice, EmergencyModal, ModalShell, StateFeedback
-│   │   ├── layout/                       # AppShell (mobile-first), ClinicianShell (desktop sidebar)
-│   │   └── screens/                      # WelcomeScreen, PatientDashboard, CaregiverDashboard,
-│   │                                     # ClinicianDashboard, RecoveryPlanScreen, DailyCheckInScreen
-│   ├── data/demoData.ts                  # Fictional demo profiles, instructions, medications & schedules
-│   ├── types/reva.ts                     # Frontend domain types
-│   └── utils/
-│       ├── recoveryLogic.ts              # Pure demo logic (pain labels, stats, filters, sync)
-│       └── recoveryLogic.test.ts         # Frontend utility unit tests (node:test)
-└── server/                               # Independent Express.js + TypeScript REST API
-    ├── .env.example                      # Backend environment placeholders
-    ├── package.json                      # Backend scripts & dependencies
-    ├── tsconfig.json                     # Backend TypeScript config (NodeNext ESM)
-    ├── src/
-    │   ├── app.ts                        # Express app factory (Helmet, CORS, routes, errors)
-    │   ├── server.ts                     # HTTP server entry point
-    │   ├── config/                       # env.ts (Zod validation), supabase.ts (3 client factories)
-    │   ├── controllers/                  # appointment, auth, checkIn, health, medication, recoveryPlan
-    │   ├── middleware/                   # auth, authorize, error, notFound
-    │   ├── routes/                       # index + resource routers
-    │   ├── schemas/                      # Strict Zod schemas per module
-    │   ├── services/                     # access, appointment, auth, checkIn, medication, recoveryPlan
-    │   ├── types/                        # database.types.ts, express.d.ts
-    │   └── utils/                        # ApiError, ApiResponse, reviewFlags
-    ├── supabase/
-    │   ├── migrations/
-    │   │   ├── 20261224000100_init_reva_schema.sql
-    │   │   └── 20261224000200_enable_rls_and_policies.sql
-    │   ├── SCHEMA.md                     # Schema & RLS reference
-    │   ├── AUTH.md                       # Auth & provisioning reference
-    │   ├── CLINICAL_API.md               # Recovery plan & check-in API reference
-    │   └── MEDICATION_APPOINTMENTS_API.md # Medication & appointment API reference
-    └── tests/
-        ├── auth.test.ts                  # Auth & authorization middleware tests (mocked Supabase)
-        ├── clinical.test.ts              # Recovery plan, check-in & review-flag tests (mocked)
-        ├── health.test.ts                # Health, CORS, Helmet, env & helper tests
-        ├── medication_appointments.test.ts # Medication & appointment API tests (mocked)
-        └── schema.test.ts                # Static SQL migration & RLS structure tests
-```
-
----
-
-## 12. Installation and Local Development
-
-### Prerequisites
-- **Node.js** (LTS / v20+ recommended; tested locally on Node v22)
-- **npm** (or Bun, compatible with the root lockfile)
-
-### 1. Install Dependencies
-```bash
-# Install root/frontend dependencies
-npm install
-
-# Install backend dependencies (server/ is independent)
-npm --prefix server install
-```
-
-### 2. Configure Backend Environment Variables
-Copy the backend example file and update values when a Supabase project is ready:
-```bash
-cp server/.env.example server/.env
-```
-
-`server/.env.example` keys:
-
-| Variable | Default / Placeholder | Description |
-| --- | --- | --- |
-| `NODE_ENV` | `development` | `development`, `test`, or `production`. |
-| `PORT` | `4000` | Backend HTTP port (separate from Vite on `3000`). |
-| `API_PREFIX` | `/api/v1` | Base prefix for all REST endpoints. |
-| `SERVICE_NAME` | `"REVA API"` | Returned by `GET /api/v1/health`. |
-| `API_VERSION` | `1.0.0` | Returned by `GET /api/v1/health`. |
-| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated explicit CORS origin allowlist (wildcards rejected). |
-| `SUPABASE_URL` | *(empty placeholder)* | Supabase project URL (not yet configured). |
-| `SUPABASE_ANON_KEY` | *(empty placeholder)* | Supabase anon/public key for public & user-scoped clients. |
-| `SUPABASE_SERVICE_ROLE_KEY` | *(empty placeholder)* | **Server-only** privileged key. Never place in frontend code or `VITE_*` vars. |
-| `SUPABASE_AUTH_EMAIL_REDIRECT_URL` | *(empty placeholder)* | Optional email confirmation redirect URL. |
-| `DATABASE_URL` | *(empty placeholder)* | **Server-only** PostgreSQL connection string for future migrations/tooling. |
-| `CHECKIN_ELEVATED_PAIN_THRESHOLD` | `7` | Integer `1–10` threshold for deterministic check-in review flagging. |
-
-> The frontend prototype currently runs standalone with fictional demo data and requires no database credentials. Backend health checks and mocked unit tests run without Supabase credentials, while live auth and database-backed endpoints require a real Supabase project with migrations applied.
-
-### 3. Run Frontend and Backend Independently
-```bash
-# Terminal 1 — Frontend (http://localhost:3000)
-npm run dev
-
-# Terminal 2 — Backend API (http://localhost:4000)
-npm --prefix server run dev
-```
-
-### 4. Build, Type-Check, and Run Tests
-```bash
-# Frontend
-npm run lint
-npm run build
-npm run preview
-npx tsx --test src/utils/recoveryLogic.test.ts
-
-# Backend
-npm --prefix server run lint
-npm --prefix server run build
-npm --prefix server start
-npm --prefix server test
-```
-
----
-
-## 13. Testing
-
-All test suites below were verified locally in the current workspace:
-
-| Layer | Runner | Files | Verified Count | What Is Covered |
-| --- | --- | --- | --- | --- |
-| **Backend foundation & static schema** | Vitest | `health.test.ts` (10), `schema.test.ts` (5) | **15 passed** | `/api/v1/health`, Helmet headers, CORS allowlist, 404/malformed JSON handling, env validation, `ApiError`/`ApiResponse`, and static SQL migration/RLS checks. |
-| **Backend API integration (mocked Supabase)** | Vitest | `auth.test.ts` (22), `clinical.test.ts` (16), `medication_appointments.test.ts` (11) | **49 passed** | Token parsing/expiry/invalidity, patient-only registration & rollback, login/logout without credential logging, role/ownership/assignment/consent guards, recovery plan & immutability rules, daily check-in validation & triage flags, medication adherence safeguards, appointment scheduling/status guards, pagination, and uniform `404` non-disclosure. |
-| **Frontend utility unit tests** | `node:test` (`tsx`) | `src/utils/recoveryLogic.test.ts` | **11 passed** | Pain-scale descriptions, check-in validation, mutually exclusive wound concerns, flagging rules, patient search/filter, future-only appointment metrics, check-in/review queue sync, and progress clamping. |
-| **Build & type-check verification** | `tsc` / `vite build` | Root & `server/` | **Passed** | Both `npm run lint` / `npm run build` and `npm --prefix server run lint` / `npm --prefix server run build` exit cleanly with zero errors. |
-
-> **Important testing limitation:** All backend auth and clinical API tests use **in-memory mocked Supabase clients** and non-clinical placeholder fixtures. They verify Express routing, Zod validation, service logic, and authorization branching only — they **do not prove live Supabase Auth security, live PostgreSQL constraints/triggers, or live Row Level Security (RLS) enforcement**.
-
----
-
-## 14. Current Development Status
-
-### Implemented and Tested Locally
-- Responsive React + TypeScript frontend prototype with Welcome role selector, Patient Dashboard, Clinician Dashboard, Caregiver Dashboard (read-only), Recovery Plan Screen, Daily Check-In Screen, Care Team info modal, and Emergency Guidance modal (using fictional demo data).
-- Standalone Express.js + TypeScript REST API foundation with Helmet, CORS allowlist, centralized error handling, `X-Request-Id` tracking, and Zod env validation.
-- Authentication & authorization foundation (`register`, `login`, `logout`, `me`, bearer verification middleware, DB-backed access helpers, isolated Supabase clients).
-- Recovery plan API (4 endpoints), daily check-in API (3 endpoints) with deterministic review-flagging utility, medication plan & adherence log API (5 endpoints), and appointments API (4 endpoints).
-- Backend automated test suite (**64/64 passing** via Vitest) and frontend utility test suite (**11/11 passing** via `node:test`).
-
-### Prepared but Awaiting Live Supabase Integration
-- PostgreSQL schema migration (`20261224000100_init_reva_schema.sql`) covering 15 tables, constraints, indexes, and ownership triggers.
-- RLS and privilege-guard migration (`20261224000200_enable_rls_and_policies.sql`) covering helper functions, column-immutability triggers, and policies on all 15 tables.
-- Schema-derived TypeScript database types (`server/src/types/database.types.ts`), ready to be regenerated via Supabase CLI once connected.
-
-### Still Under Development / Not Yet Implemented
-- Connecting the React frontend to the Express API and replacing in-memory demo state.
-- Backend endpoints for `clinical_reviews`, `patient_clinician_messages`, caregiver invitations/consent management, and admin clinician onboarding/assignments.
-- Auth token refresh, password reset, rate limiting, and active `audit_logs` writes.
-- Decision and policy migration if patient appointment cancellation/rescheduling is desired.
-
----
-
-## 15. Roadmap
-
-All items below are **planned** and not yet completed:
-
-- [ ] Provision a live Supabase project, execute migrations, and regenerate `database.types.ts`.
-- [ ] Run end-to-end integration and security tests against live Supabase Auth and PostgreSQL RLS policies.
-- [ ] Implement clinician review workflows API (`clinical_reviews`).
-- [ ] Implement secure patient–clinician messaging API (`patient_clinician_messages`) with active assignment checks.
-- [ ] Add caregiver invitation, consent lifecycle management, and clinician onboarding workflows.
-- [ ] Add rate limiting, token refresh/password reset flows, and structured `audit_logs` recording.
-- [ ] Integrate the React frontend with the live Express.js REST API (replacing fictional demo state).
-- [ ] Configure deployment infrastructure, HTTPS, environment secrets, and observability.
-- [ ] Conduct formal security, privacy, and applicable healthcare regulatory review (including NDPA considerations where deployed).
-- [ ] Complete usability testing and incorporate feedback from patients, clinicians, and caregivers.
-
----
-
-## 16. Medical Safety Disclaimer
+##  Medical Safety Disclaimer
 
 **REVA is a recovery-support and coordination tool. It does not diagnose medical conditions, prescribe medications, replace professional medical judgment, or serve as an emergency medical service. Patients should follow their clinician's instructions and seek appropriate emergency assistance when necessary.**
 
@@ -595,7 +284,7 @@ If you or someone else is experiencing a medical emergency, contact your local e
 
 ---
 
-## 17. Contributing
+## Contributing
 
 Contributions are welcome once repository workflows are configured. When contributing to REVA:
 
@@ -606,7 +295,7 @@ Contributions are welcome once repository workflows are configured. When contrib
 
 ---
 
-## 18. Vision
+## Vision
 
 We believe that recovery deserves attention beyond the hospital walls. REVA aims to make the journey between discharge and recovery more organized, connected, and supported.
 
