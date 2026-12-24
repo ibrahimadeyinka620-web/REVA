@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --color-reva-teal: #145C50;
+  --color-reva-teal-hover: #0F463D;
+  --color-reva-teal-deep: #0B352E;
+  --color-reva-mint: #DDF3E9;
+  --color-reva-mint-soft: #ECF8F2;
+  --color-reva-canvas: #F7F9F7;
+  --color-reva-surface: #FFFFFF;
+  --color-reva-ink: #172623;
+  --color-reva-ink-muted: #50635E;
+  --color-reva-ink-subtle: #667A75;
+  --color-reva-border: #DDE6E1;
+  --color-reva-border-strong: #C6D5CD;
+  --color-reva-amber: #A15C07;
+  --color-reva-amber-soft: #FEF4E2;
+  --color-reva-crimson: #B42318;
+  --color-reva-crimson-soft: #FEECEB;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-reva-canvas);
+    color: var(--color-reva-ink);
+    scroll-behavior: smooth;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: #145C50;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.reva-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DDE6E1;
+  border-radius: 1rem;
+}
+
+.reva-card-elevated {
+  background-color: #FFFFFF;
+  box-shadow: 0 1px 2px rgba(20, 92, 80, 0.05), 0 8px 24px -12px rgba(20, 92, 80, 0.12);
+  border-radius: 1rem;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

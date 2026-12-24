@@ -1,0 +1,8 @@
+{
+  "name": "REVA",
+  "description": "REVA — Your recovery, supported. A post-discharge healthcare recovery companion demo connecting patients, clinicians, and caregivers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
